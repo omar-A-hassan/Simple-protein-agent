@@ -1,0 +1,180 @@
+manifest:
+  version: "0.1.3"
+  schema: https://a2as.org/cert/schema
+  subject:
+    name: omar-a-hassan/simple-protein-agent
+    source: https://github.com/omar-a-hassan/simple-protein-agent
+    branch: main
+    commit: "3971c6b0"
+    scope: [protein_design_agent/agent.py, protein_design_agent/tools/simplefold_tool.py]
+  issued:
+    by: A2AS.org
+    at: '2026-02-11T16:53:36Z'
+    url: https://a2as.org/certified/agents/omar-a-hassan/simple-protein-agent
+  signatures:
+    digest: sha256:b-fXMTExm4tnE4ISyNWrUotZzHdy-kfAZVnalsBLlz0
+    key: ed25519:J57um11VSxAyNRn8zHm3y82QAcdt5mQUhcNhru6E7Yo
+    sig: ed25519:xcwnu-blMnmUKqn5XwG5fV9imPoe0GzE38rt4BLZeh1HoQhd7Cj_LXmSdhUNL1YE33WZ09_z6MW-WLO93oSqAA
+
+agents:
+  protein_agent:
+    type: instance
+    models: [model_name]
+    tools: [fold_sequence]
+    params:
+      name: protein_design_agent
+      description: An expert protein engineer agent that designs proteins and verifies them using SimpleFold.
+      instruction: [You are an expert Protein Design Agent. Your goal is to design novel protein sequences based on user descriptions
+          and verify their structure., 'WORKFLOW:', '1.  **Analyze Request**: Understand the user''s biological requirements
+          (e.g., "3 alpha helices", "binds to X").', '2.  **Generate Sequence**: Use your internal biological knowledge to
+          design a plausible amino acid sequence that meets the criteria.', '*   Explain your design rationale (e.g., "I am
+          using a repeating heptad pattern for the helix...").', '3.  **Verify Structure**: IMMEDIATELY call the `fold_sequence`
+          tool with your generated sequence.', '4.  **Report Results**:', '*   Present the path to the generated structure
+          file.', '*   Summarize the predicted structure and design outcome.', 'CONSTRAINTS:', '*   Always use standard one-letter
+          amino acid codes (A, C, D, E, F, G, H, I, K, L, M, N, P, Q, R, S, T, V, W, Y).', '*   If the tool returns an error,
+          analyze it and try to fix the sequence.', '*   Keep sequences reasonable in length (typically 10-500 residues for
+          testing).']
+      function: create_protein_agent
+
+models:
+  model_name:
+    type: function
+    agents: [protein_agent]
+    params:
+      wrapper: Gemini
+      model: model_name
+      retry_options: retry_config
+
+tools:
+  fold_sequence:
+    type: function
+    agents: [protein_agent]
+    params:
+      description: |-
+        Predicts the 3D structure of a protein sequence using Apple's SimpleFold.
+
+        Uses a memory-efficient two-stage approach:
+        1. Loads ESM-3B, computes sequence embeddings, then unloads the model
+        2. Runs SimpleFold structure prediction using the pre-computed embeddings
+
+        Args:
+            sequence: Amino acid sequence using standard one-letter codes (e.g., "MKTAYIAKQR").
+                      Valid characters: A, C, D, E, F, G, H, I, K, L, M, N, P, Q, R, S, T, V, W, Y
+
+        Returns:
+            dict: A dictionary with the following keys on success:
+                - "status" (str): "success"
+                - "pdb_file" (str): Absolute path to the generated structure file (CIF format)
+                - "job_id" (str): Unique identifier for this prediction
+
+            On error:
+                - "status" (str): "error"
+                - "error_message" (str): Description of what went wrong
+
+        Example:
+            >>> result = fold_sequence("MKTAYIAKQRQISFVKSHFSRQLEERLGLIEVQAPILSRVGDGTQDNLSGAEKAVQVKVKALPDAQFEVVHSLAKWKRQTLGQHDFSAGEGLYTHMKALRPDEDRLSPLHSVYVDQWDWERVMGDGERQFSTLKSTVEAIWAGIKATEAAVSEEFGLAPFLPDQIHFVHSQELLSRYPDLDAKGRERAIAKDLGAVFLVGIGGKLSDGHRHDVRAPDYDDWSTPSELGHAGLNGDILVWNPVLEDAFELSSMGIRVDADTLKHQLALTGDEDRLELEWHQALLRGEMPQTIGGGIGQSRLTMLLLQLPHIGQVQAGVWPAAVRESVPSLL")
+            {
+                "status": "success",
+                "pdb_file": "/path/to/output_pdbs/simplefold_predictions/job_id_sampled_0.cif",
+                "job_id": "a04e033e-8e61-477a-9e2a-44ca70bb8735"
+            }
+
+imports:
+  Agent: google.adk.agents.Agent
+  Any: typing.Any
+  asyncio: asyncio
+  Dict: typing.Dict
+  esm: esm
+  esm_utils: src.simplefold.utils.esm_utils
+  fold_sequence: tools.simplefold_tool.fold_sequence
+  Gemini: google.adk.models.google_llm.Gemini
+  InferenceWrapper: src.simplefold.wrapper.InferenceWrapper
+  InMemoryRunner: google.adk.runners.InMemoryRunner
+  logging: logging
+  ModelWrapper: src.simplefold.wrapper.ModelWrapper
+  os: os
+  Path: pathlib.Path
+  pl: lightning.pytorch
+  pretrained: esm.pretrained
+  sys: sys
+  torch: torch
+  types: google.genai.types
+  uuid: uuid
+
+functions:
+  _apply_sequential_patch:
+    type: sync
+    module: protein_design_agent.tools.simplefold_tool
+  _create_dummy:
+    type: sync
+    module: protein_design_agent.tools.simplefold_tool
+    args: [name]
+  _dummy:
+    type: sync
+    module: protein_design_agent.tools.simplefold_tool
+  _fold_with_simplefold:
+    type: sync
+    module: protein_design_agent.tools.simplefold_tool
+    args: [sequence, job_id, output_dir]
+    params:
+      returns: Dict
+  _generate_embeddings_sequentially:
+    type: sync
+    module: protein_design_agent.tools.simplefold_tool
+    args: [sequence]
+  create_protein_agent:
+    type: sync
+    module: protein_design_agent.agent
+    args: [model_name]
+    params:
+      returns: Agent
+  fold_sequence:
+    type: sync
+    module: protein_design_agent.tools.simplefold_tool
+    args: [sequence]
+    params:
+      returns: Dict
+  load_model_safe:
+    type: sync
+    module: protein_design_agent.tools.simplefold_tool
+    args: [load_func, model_name_for_path]
+  main:
+    type: async
+    module: protein_design_agent.agent
+  patched_compute:
+    type: sync
+    module: protein_design_agent.tools.simplefold_tool
+    args: [model, alphabet, batch_tokens]
+
+files:
+  ../ml-simplefold:
+    type: literal
+    actions: [read]
+    params:
+      caller: [_fold_with_simplefold]
+  ./ml-simplefold:
+    type: literal
+    actions: [read]
+    params:
+      caller: [_fold_with_simplefold]
+  ckpt_path:
+    type: variable
+    actions: [read, delete]
+    params:
+      caller: [os.path.exists, os.remove]
+  output_dir:
+    type: pattern
+    actions: [read]
+    params:
+      caller: [os.path.join]
+      pattern: [original_cwd, output_dir]
+  output_pdb_path:
+    type: variable
+    actions: [read]
+    params:
+      caller: [Path]
+  repo_path:
+    type: variable
+    actions: [read]
+    params:
+      caller: [Path]
